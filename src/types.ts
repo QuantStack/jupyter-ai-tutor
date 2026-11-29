@@ -40,11 +40,21 @@ export interface ITutorAction {
    * The cell types the action applies to.
    */
   cellTypes: TutorCellType[];
+}
+
+/**
+ * A section of the system prompt, from a TUTOR.md section.
+ */
+export interface ITutorPromptSection {
   /**
-   * Instructions specific to the action, appended to the common system prompt.
-   * It is a Jinja template, rendered when the action is run.
+   * The id of the action the section is specific to, from a `scenario` section.
+   * The section is included for all the actions if not set (`common` section).
    */
-  prompt: string;
+  scenario?: string;
+  /**
+   * The section content. It is a Jinja template, rendered when an action is run.
+   */
+  template: string;
 }
 
 /**
@@ -52,10 +62,10 @@ export interface ITutorAction {
  */
 export interface ITutorConfig {
   /**
-   * The system prompt common to all the actions. It is a Jinja template,
-   * rendered when an action is run.
+   * The sections of the system prompt, in the TUTOR.md order. The system prompt
+   * of an action is made of the common sections and of the action section.
    */
-  systemPrompt: string;
+  sections: ITutorPromptSection[];
   /**
    * The actions available.
    */

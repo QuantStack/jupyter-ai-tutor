@@ -12,7 +12,8 @@ const TUTOR_MD = `You are an AI tutor embedded in JupyterLab.
 - Be encouraging and patient.
 
 ---
-scenario: "explain"
+type: scenario
+name: "explain"
 icon: infoIcon
 tooltip: "Explain cell content"
 ---
@@ -22,7 +23,8 @@ tooltip: "Explain cell content"
 - Ask guiding questions that lead the student toward the answer themselves.
 
 ---
-scenario: "review"
+type: scenario
+name: "review"
 icon: codeCheckIcon
 tooltip: "Review the student answer"
 ---
@@ -30,48 +32,101 @@ tooltip: "Review the student answer"
 ## Action
 
 - Evaluate the student's current code in \`<source>\`.
+
+---
+type: common
+---
+
+## Reminder
+
+- Never write code.
 `;
 
 describe('parseTutorMd', () => {
-  it('should parse the common prompt and the actions', () => {
+  it('should parse the sections and the actions', () => {
     const config = parseTutorMd(TUTOR_MD);
 
-    expect(config.systemPrompt).toMatch(/^You are an AI tutor/);
-    expect(config.systemPrompt).toMatch(/## Tone/);
-    expect(config.systemPrompt).not.toMatch(/scenario:/);
+    expect(config.sections.map(section => section.scenario)).toEqual([
+      undefined,
+      'explain',
+      'review',
+      undefined
+    ]);
+    const [preamble, explain, review, reminder] = config.sections;
+    expect(preamble.template).toMatch(/^You are an AI tutor/);
+    expect(preamble.template).toMatch(/## Tone\n\n- Be encouraging/);
+    expect(preamble.template).not.toMatch(/type:/);
+    expect(explain.template).toMatch(/^## Action\n\n- Ask guiding questions/);
+    expect(review.template).toMatch(/Evaluate the student's current code/);
+    expect(review.template).not.toMatch(/Ask guiding questions/);
+    expect(reminder.template).toBe('## Reminder\n\n- Never write code.');
 
     expect(config.actions.map(action => action.id)).toEqual([
       'explain',
       'review'
     ]);
-    const [explain, review] = config.actions;
-    expect(explain.icon).toBe(infoIcon);
-    expect(explain.caption).toBe('Explain cell content');
-    expect(explain.prompt).toMatch(/^## Action\n\n- Ask guiding questions/);
-    expect(review.icon).toBe(codeCheckIcon);
-    expect(review.prompt).toMatch(/Evaluate the student's current code/);
-    expect(review.prompt).not.toMatch(/Ask guiding questions/);
+    const [explainAction, reviewAction] = config.actions;
+    expect(explainAction.icon).toBe(infoIcon);
+    expect(explainAction.caption).toBe('Explain cell content');
+    expect(reviewAction.icon).toBe(codeCheckIcon);
   });
 
-  it('should keep horizontal rules that are not action headers', () => {
+  it('should keep horizontal rules that are not section headers', () => {
     const config = parseTutorMd(
-      'Common\n\n---\n\nStill common\n\n---\nscenario: hint\nlabel: Hint\n---\nGive a hint'
+      'Common\n\n---\n\nStill common\n\n---\ntype: scenario\nname: hint\nlabel: Hint\n---\nGive a hint'
     );
-    expect(config.systemPrompt).toBe('Common\n\n---\n\nStill common');
+    expect(config.sections).toEqual([
+      { template: 'Common\n\n---\n\nStill common' },
+      { scenario: 'hint', template: 'Give a hint' }
+    ]);
     expect(config.actions).toHaveLength(1);
     expect(config.actions[0]).toMatchObject({
       id: 'hint',
       label: 'Hint',
       caption: 'Hint',
-      icon: undefined,
-      prompt: 'Give a hint'
+      icon: undefined
     });
+  });
+
+  it('should not consider a header without type as a scenario', () => {
+    const config = parseTutorMd('---\nscenario: hint\n---\nGive a hint');
+    expect(config.actions).toEqual([]);
+    expect(config.sections).toEqual([
+      { template: '---\nscenario: hint\n---\nGive a hint' }
+    ]);
+  });
+
+  it('should ignore invalid sections', () => {
+    const config = parseTutorMd(
+      [
+        'Common',
+        '---\ntype: unknown\n---\nUnknown type',
+        '---\ntype: scenario\nlabel: Hint\n---\nNo name',
+        '---\ntype: scenario\nname: hint\n---\nGive a hint',
+        '---\ntype: scenario\nname: hint\n---\nDuplicate',
+        '---\ntype: common\n---\nFooter'
+      ].join('\n')
+    );
+    expect(config.actions.map(action => action.id)).toEqual(['hint']);
+    expect(config.sections).toEqual([
+      { template: 'Common' },
+      { scenario: 'hint', template: 'Give a hint' },
+      { template: 'Footer' }
+    ]);
+  });
+
+  it('should not add empty sections', () => {
+    const config = parseTutorMd(
+      '---\ntype: common\n---\n\n---\ntype: scenario\nname: hint\n---\n'
+    );
+    expect(config.sections).toEqual([]);
+    expect(config.actions.map(action => action.id)).toEqual(['hint']);
   });
 
   it('should parse the cell types', () => {
     const cellTypes = (header: string): string[] =>
-      parseTutorMd(`---\nscenario: hint\n${header}\n---\n`).actions[0]
-        .cellTypes;
+      parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)
+        .actions[0].cellTypes;
 
     expect(cellTypes('')).toEqual(['code', 'markdown']);
     expect(cellTypes('cell-types: [raw, code]')).toEqual(['raw', 'code']);
@@ -84,8 +139,8 @@ describe('parseTutorMd', () => {
 
   it('should parse Font Awesome icons', () => {
     const iconClass = (header: string): string | undefined =>
-      parseTutorMd(`---\nscenario: hint\n${header}\n---\n`).actions[0]
-        .iconClass;
+      parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)
+        .actions[0].iconClass;
 
     expect(iconClass('icon-fa: fa-lightbulb')).toBe('fa fa-lightbulb');
     expect(iconClass('icon-fa: far fa-question-circle')).toBe(
@@ -96,15 +151,15 @@ describe('parseTutorMd', () => {
 
   it('should prefer the JupyterLab icon over the Font Awesome one', () => {
     const [action] = parseTutorMd(
-      '---\nscenario: hint\nicon: infoIcon\nicon-fa: fa-lightbulb\n---\n'
+      '---\ntype: scenario\nname: hint\nicon: infoIcon\nicon-fa: fa-lightbulb\n---\n'
     ).actions;
     expect(action.icon).toBe(infoIcon);
     expect(action.iconClass).toBeUndefined();
   });
 
-  it('should return no action without action headers', () => {
+  it('should return no action without section headers', () => {
     const config = parseTutorMd('Only a system prompt');
-    expect(config.systemPrompt).toBe('Only a system prompt');
+    expect(config.sections).toEqual([{ template: 'Only a system prompt' }]);
     expect(config.actions).toEqual([]);
   });
 });
@@ -165,7 +220,7 @@ class FakeContentsManager {
  * Returns a TUTOR.md content with a single action using the given icon.
  */
 const tutorMdWithIcon = (icon: string): string =>
-  `---\nscenario: hint\nicon: ${icon}\n---\nGive a hint`;
+  `---\ntype: scenario\nname: hint\nicon: ${icon}\n---\nGive a hint`;
 
 /**
  * Waits for the pending promises to be settled.

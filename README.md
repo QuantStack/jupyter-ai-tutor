@@ -43,16 +43,69 @@ c.JupyterAITutorApp.debug = False              # default
 | `tutor_md`          | str  | `""`    | Path to a Markdown file used as the system prompt. When empty, falls back to the built-in `TUTOR.md` shipped with the extension.                                                                                     |
 | `debug`             | bool | `False` | When enabled, prompts and model replies are logged to `jupyter-ai-tutor` temp directory for debugging purposes.                                                                                                      |
 
+### TUTOR.md format
+
+`TUTOR.md` is made of sections, each one starting with a YAML header delimited by `---` lines. The `type` key of the header defines the kind of section:
+
+- `common`: a part of the system prompt, included for all the actions.
+- `scenario`: an action, displayed as a button in the cell toolbar, with its own part of the system prompt, included only when this action is run.
+
+The content before the first header is a `common` section. When an action is run, the system prompt is made of all the `common` sections and of the action `scenario` section, **in the file order**. This allows to surround the scenario instructions with common parts, e.g. a preamble and some final reminders:
+
+<!-- prettier-ignore-start -->
+```markdown
+You are an AI tutor embedded in JupyterLab...
+
+---
+type: scenario
+name: explain
+icon: infoIcon
+tooltip: Explain cell content
+---
+
+Explain the concepts used in the cell...
+
+---
+type: scenario
+name: review
+icon-fa: far fa-check-circle
+label: Review
+cell-types: code
+---
+
+Review the student answer...
+
+---
+type: common
+---
+
+Remember: never write code for the student.
+```
+<!-- prettier-ignore-end -->
+
+The keys of a `scenario` header are:
+
+| Key          | Required | Description                                                                                                                       |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `name`       | yes      | The action id, sent to the tutor in the `<action>` block. It must be unique.                                                      |
+| `label`      | no       | The action label. Defaults to the `tooltip`, or to the `name`.                                                                    |
+| `tooltip`    | no       | The button tooltip. Defaults to the `label`.                                                                                      |
+| `icon`       | no       | A JupyterLab icon, exported by `@jupyterlab/ui-components` (e.g. `infoIcon`) or registered (e.g. `ui-components:info`).           |
+| `icon-fa`    | no       | A Font Awesome 5 icon (e.g. `fa-lightbulb` or `far fa-question-circle`), used if `icon` is not set.                               |
+| `cell-types` | no       | The cell types the action applies to, among `code`, `markdown` and `raw`. Defaults to `[code, markdown]`, an empty list hides it. |
+
+`---` blocks that are not valid YAML or do not contain a `type` key are kept as regular Markdown (e.g. horizontal rules).
+
 ### Templating
 
-The system prompt and the actions instructions of `TUTOR.md` are [Jinja](https://jinja.palletsprojects.com/en/stable/templates/) templates, rendered each time an action is run with the following variables:
+The sections of `TUTOR.md` are [Jinja](https://jinja.palletsprojects.com/en/stable/templates/) templates, rendered each time an action is run with the following variables:
 
 | Variable     | Description                                                                                                                   |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `notebook`   | The whole notebook, in [nbformat](https://nbformat.readthedocs.io/en/latest/format_description.html) (`cells`, `metadata`...) |
 | `cell`       | The cell the action is run on, in nbformat (`cell_type`, `source`, `metadata`, `outputs`...)                                  |
 | `cell_index` | The index of the cell in `notebook.cells`                                                                                     |
-| `action`     | The id of the action being run (its `scenario`)                                                                               |
+| `action`     | The id of the action being run (the `name` of its scenario)                                                                   |
 
 For example, to use some cell metadata and the preceding cells:
 
@@ -69,7 +122,7 @@ The previous cells of the notebook are:
 
 The ANSI escape sequences (terminal colors) are removed from the error outputs tracebacks.
 
-The cell and its context are only sent to the tutor through the templates: the built-in `TUTOR.md` describes them in a `## Request` section (the cell source and error, the preceding cells, and the `initial_source`, `reference_solution` and `evaluation_criteria` cell metadata). A custom `TUTOR.md` should include a similar section, the user message only contains the cell source and error, as displayed in the chat.
+The cell and its context are only sent to the tutor through the templates: the built-in `TUTOR.md` describes them in a `## Request` common section, after the scenarios (the cell source and error, the preceding cells, and the `initial_source`, `reference_solution` and `evaluation_criteria` cell metadata). A custom `TUTOR.md` should include a similar section, the user message only contains the cell source and error, as displayed in the chat.
 
 Templates are rendered with [@huggingface/jinja](https://github.com/huggingface/huggingface.js/tree/main/packages/jinja), which implements a subset of Jinja, with `trim_blocks` and `lstrip_blocks` enabled.
 
