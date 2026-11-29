@@ -72,35 +72,40 @@ Error:
 {{ error[0].traceback | join('\n') }}
 {% endif %}
 </source>
-{# The context starts from the closest markdown cell preceding the cell. #}
-{% set context = namespace(start=0) %}
+{# The context starts from the first cell of the closest run of consecutive markdown cells preceding the cell. #}
+{% set context = namespace(start=0, after_markdown=false) %}
 {% for previous in notebook.cells[:cell_index] %}
-{% if previous.cell_type == 'markdown' %}
-{% set context.start = loop.index0 %}
-{% endif %}
+  {% if previous.cell_type == 'markdown' %}
+    {% if not context.after_markdown %}
+      {% set context.start = loop.index0 %}
+    {% endif %}
+    {% set context.after_markdown = true %}
+  {% else %}
+    {% set context.after_markdown = false %}
+  {% endif %}
 {% endfor %}
 {% for previous in notebook.cells[context.start:cell_index] if previous.cell_type != 'raw' and previous.source | trim %}
-{% if loop.first %}
+  {% if loop.first %}
 
 The `<context>` block contains the cells preceding the cell in the notebook. Use it
 to understand what the student is expected to accomplish, and tailor your guidance to
 that goal. The block is not visible to the student.
 
 <context>
-{% endif %}
-{% if previous.cell_type == 'markdown' %}
+  {% endif %}
+  {% if previous.cell_type == 'markdown' %}
 {{ previous.source | trim }}
-{% else %}
+  {% else %}
 Preceding code:
 ```{{ notebook.metadata.kernelspec.language | default('') }}
 {{ previous.source | trim }}
 ```
-{% endif %}
-{% if loop.last %}
+  {% endif %}
+  {% if loop.last %}
 </context>
-{% else %}
+  {% else %}
 
-{% endif %}
+  {% endif %}
 {% endfor %}
 {% if cell.metadata.initial_source is string and cell.metadata.initial_source | trim %}
 

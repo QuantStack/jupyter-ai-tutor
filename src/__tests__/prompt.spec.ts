@@ -162,6 +162,8 @@ describe('default TUTOR.md', () => {
       },
       cells: [
         { cell_type: 'markdown', source: 'Previous exercise', metadata: {} },
+        { ...CODE_CELL, source: 'previous = 0' },
+        { cell_type: 'markdown', source: '## Part 1', metadata: {} },
         MARKDOWN_CELL,
         { cell_type: 'raw', source: 'raw content', metadata: {} },
         { ...CODE_CELL, source: '' },
@@ -170,7 +172,7 @@ describe('default TUTOR.md', () => {
       ]
     };
     expect(
-      request({ action: 'review', notebook, cell: errorCell, cell_index: 5 })
+      request({ action: 'review', notebook, cell: errorCell, cell_index: 7 })
     ).toBe(`## Request
 
 The requested mode is in the \`<action>\` block. Strictly follow the instructions for
@@ -195,6 +197,8 @@ to understand what the student is expected to accomplish, and tailor your guidan
 that goal. The block is not visible to the student.
 
 <context>
+## Part 1
+
 # Exercise 1
 
 Compute the sum of a list.
