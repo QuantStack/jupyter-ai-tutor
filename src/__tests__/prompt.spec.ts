@@ -3,8 +3,14 @@ import * as nbformat from '@jupyterlab/nbformat';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { createPromptContext, IPromptContext, renderPrompt } from '../prompt';
+import {
+  createPromptContext,
+  IPromptContext,
+  renderPrompt,
+  renderSystemPrompt
+} from '../prompt';
 import { parseTutorMd } from '../tutor-md';
+import { ITutorConfig } from '../types';
 
 const MARKDOWN_CELL: nbformat.IMarkdownCell = {
   cell_type: 'markdown',
@@ -108,13 +114,25 @@ describe('createPromptContext', () => {
 });
 
 describe('default TUTOR.md', () => {
-  const { systemPrompt } = parseTutorMd(
+  const config = parseTutorMd(
     readFileSync(join(__dirname, '../../jupyter_ai_tutor/TUTOR.md'), 'utf-8')
   );
+  /**
+   * Renders the request, in the last common section following the scenarios.
+   */
   const request = (context: IPromptContext): string => {
-    const rendered = renderPrompt(systemPrompt, context);
-    return rendered.slice(rendered.indexOf('## Request\n'));
+    const last = config.sections[config.sections.length - 1];
+    expect(last.scenario).toBeUndefined();
+    return renderPrompt(last.template, context);
   };
+
+  it('should surround the scenario with the common sections', () => {
+    const rendered = renderSystemPrompt(config, CONTEXT);
+    expect(rendered).toMatch(/^You are an AI tutor/);
+    expect(rendered).toMatch(/## Tone[\s\S]*## Action[\s\S]*## Request/);
+    expect(rendered).toMatch(/Evaluate the student's current code/);
+    expect(rendered).not.toMatch(/Ask guiding questions/);
+  });
 
   it('should render the request of a cell with context and metadata', () => {
     const errorCell: nbformat.ICodeCell = {
@@ -144,6 +162,8 @@ describe('default TUTOR.md', () => {
       },
       cells: [
         { cell_type: 'markdown', source: 'Previous exercise', metadata: {} },
+        { ...CODE_CELL, source: 'previous = 0' },
+        { cell_type: 'markdown', source: '## Part 1', metadata: {} },
         MARKDOWN_CELL,
         { cell_type: 'raw', source: 'raw content', metadata: {} },
         { ...CODE_CELL, source: '' },
@@ -152,11 +172,11 @@ describe('default TUTOR.md', () => {
       ]
     };
     expect(
-      request({ action: 'review', notebook, cell: errorCell, cell_index: 5 })
+      request({ action: 'review', notebook, cell: errorCell, cell_index: 7 })
     ).toBe(`## Request
 
 The requested mode is in the \`<action>\` block. Strictly follow the instructions for
-this mode below.
+this mode above.
 
 <action>review</action>
 
@@ -177,6 +197,8 @@ to understand what the student is expected to accomplish, and tailor your guidan
 that goal. The block is not visible to the student.
 
 <context>
+## Part 1
+
 # Exercise 1
 
 Compute the sum of a list.
@@ -221,7 +243,7 @@ Uses the built-in sum function
     ).toBe(`## Request
 
 The requested mode is in the \`<action>\` block. Strictly follow the instructions for
-this mode below.
+this mode above.
 
 <action>explain</action>
 
@@ -232,5 +254,30 @@ The student is working on a markdown cell, whose content is in the \`<source>\` 
 
 Compute the sum of a list.
 </source>`);
+  });
+});
+
+describe('renderSystemPrompt', () => {
+  const config: ITutorConfig = {
+    sections: [
+      { template: 'Header for {{ action }}' },
+      { scenario: 'explain', template: 'Explain instructions' },
+      { scenario: 'review', template: 'Review instructions' },
+      { template: '{% if false %}Hidden{% endif %}' },
+      { template: 'Footer' }
+    ],
+    actions: []
+  };
+
+  it('should surround the action section with the common sections', () => {
+    expect(renderSystemPrompt(config, CONTEXT)).toBe(
+      'Header for review\n\nReview instructions\n\nFooter'
+    );
+  });
+
+  it('should only include the common sections for an unknown action', () => {
+    expect(renderSystemPrompt(config, { ...CONTEXT, action: 'hint' })).toBe(
+      'Header for hint\n\nFooter'
+    );
   });
 });

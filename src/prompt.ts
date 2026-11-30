@@ -1,6 +1,8 @@
 import { Template } from '@huggingface/jinja';
 import * as nbformat from '@jupyterlab/nbformat';
 
+import { ITutorConfig } from './types';
+
 /**
  * The variables available in the TUTOR.md templates.
  */
@@ -86,8 +88,8 @@ export function createPromptContext(
 }
 
 /**
- * Renders a Jinja template of the TUTOR.md file (system prompt or action
- * instructions) with the action context.
+ * Renders a Jinja template of the TUTOR.md file (a section of the system
+ * prompt) with the action context.
  * @param template - The Jinja template
  * @param context - The variables available in the template
  * @returns The rendered and trimmed prompt
@@ -101,4 +103,27 @@ export function renderPrompt(
     return '';
   }
   return new Template(template).render({ ...context }).trim();
+}
+
+/**
+ * Renders the system prompt of an action, made of the common sections and of
+ * the action section of the TUTOR.md file, in the file order.
+ * @param config - The tutor configuration
+ * @param context - The variables available in the templates, including the
+ * action being run
+ * @returns The rendered sections, separated by blank lines
+ * @throws If a template is not valid
+ */
+export function renderSystemPrompt(
+  config: ITutorConfig,
+  context: IPromptContext
+): string {
+  return config.sections
+    .filter(
+      section =>
+        section.scenario === undefined || section.scenario === context.action
+    )
+    .map(section => renderPrompt(section.template, context))
+    .filter(prompt => prompt !== '')
+    .join('\n\n');
 }

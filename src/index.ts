@@ -23,7 +23,7 @@ import { ReadonlyPartialJSONObject } from '@lumino/coreutils';
 
 import { clearItem, stopItem } from './components';
 import { TUTOR_USER, TutorChatModel } from './model';
-import { createPromptContext, renderPrompt, stripAnsi } from './prompt';
+import { createPromptContext, renderSystemPrompt, stripAnsi } from './prompt';
 import { TUTOR_MD_FILENAME, TutorMdManager } from './tutor-md';
 import { ITutorAction, ITutorConfig } from './types';
 import {
@@ -397,10 +397,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
       let systemPrompt: string;
       try {
-        systemPrompt = [config.systemPrompt, tutorAction.prompt]
-          .map(template => renderPrompt(template, promptContext))
-          .filter(prompt => prompt !== '')
-          .join('\n\n');
+        systemPrompt = renderSystemPrompt(config, promptContext);
       } catch (err) {
         console.error('Failed to render the tutor system prompt:', err);
         showErrorMessage(

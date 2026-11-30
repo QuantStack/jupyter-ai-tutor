@@ -9,6 +9,7 @@ import { fetchDefaultSystemPrompt } from './api';
 import {
   ITutorAction,
   ITutorConfig,
+  ITutorPromptSection,
   TUTOR_CELL_TYPES,
   TutorCellType
 } from './types';
@@ -231,43 +232,26 @@ export namespace TutorMdManager {
 }
 
 /**
- * Parses the content of a TUTOR.md file.
+ * Parses the content of a TUTOR.md file into system prompt sections and
+ * actions. The format is described in the README ("TUTOR.md format").
  *
- * The content before the first action header is the system prompt common to
- * all the actions. Each action starts with a YAML header delimited by `---`
- * lines, containing at least a `scenario` key, followed by its own instructions:
+ * Parsing details not covered there:
+ * - `cell-types` can also be a single string;
+ * - `icon` takes precedence over `icon-fa` if both are provided;
+ * - sections with an unknown `type`, a `scenario` without `name`, or a
+ *   duplicate scenario are ignored, with a console warning.
  *
- * ```
- * ---
- * scenario: explain
- * label: Explain Code
- * icon: infoIcon
- * icon-fa: far fa-question-circle
- * tooltip: Explain cell content
- * cell-types: [code, markdown]
- * ---
- * ```
- *
- * `cell-types` lists the cell types the action applies to, among `code`,
- * `markdown` and `raw`. It can also be a single string, and defaults to
- * `[code, markdown]` if not provided. An empty list hides the action button.
- *
- * The button icon is either a JupyterLab icon (`icon`), or a Font Awesome 5
- * icon (`icon-fa`, e.g. `fa-lightbulb` or `far fa-question-circle`). `icon`
- * takes precedence if both are provided.
- *
- * `---` blocks that are not valid YAML or do not contain a `scenario` key are
- * kept as regular Markdown content.
- *
- * The common system prompt and the actions instructions are Jinja templates,
- * rendered when an action is run (see `renderPrompt()`).
+ * The sections are Jinja templates, rendered when an action is run (see
+ * `renderSystemPrompt()`).
  * @param content - The TUTOR.md content
- * @returns The common system prompt and the actions
+ * @returns The system prompt sections and the actions
  */
 export function parseTutorMd(content: string): ITutorConfig {
   const lines = content.split(/\r?\n/);
-  const sections: { header: Private.IActionHeader | null; lines: string[] }[] =
-    [{ header: null, lines: [] }];
+  const parsed: {
+    header: Record<string, unknown> | null;
+    lines: string[];
+  }[] = [{ header: null, lines: [] }];
 
   let index = 0;
   while (index < lines.length) {
@@ -278,33 +262,51 @@ export function parseTutorMd(content: string): ITutorConfig {
       }
       const header =
         end < lines.length
-          ? Private.parseActionHeader(lines.slice(index + 1, end).join('\n'))
+          ? Private.parseSectionHeader(lines.slice(index + 1, end).join('\n'))
           : null;
       if (header) {
-        sections.push({ header, lines: [] });
+        parsed.push({ header, lines: [] });
         index = end + 1;
         continue;
       }
     }
-    sections[sections.length - 1].lines.push(lines[index]);
+    parsed[parsed.length - 1].lines.push(lines[index]);
     index++;
   }
 
+  const sections: ITutorPromptSection[] = [];
   const actions: ITutorAction[] = [];
-  for (const { header, lines: sectionLines } of sections) {
-    if (!header) {
+  for (const { header, lines: sectionLines } of parsed) {
+    const template = sectionLines.join('\n').trim();
+    const type = header ? Private.getString(header, 'type') : 'common';
+    if (!header || type === 'common') {
+      if (template) {
+        sections.push({ template });
+      }
       continue;
     }
-    const { data, scenario } = header;
+    if (type !== 'scenario') {
+      console.warn(
+        `Unknown section type '${String(header['type'])}' in ${TUTOR_MD_FILENAME}, ignoring it`
+      );
+      continue;
+    }
+    const scenario = Private.getString(header, 'name');
+    if (!scenario) {
+      console.warn(
+        `Scenario without name in ${TUTOR_MD_FILENAME}, ignoring it`
+      );
+      continue;
+    }
     if (actions.some(action => action.id === scenario)) {
       console.warn(
         `Duplicate scenario '${scenario}' in ${TUTOR_MD_FILENAME}, ignoring it`
       );
       continue;
     }
-    const tooltip = Private.getString(data, 'tooltip');
-    const label = Private.getString(data, 'label') ?? tooltip ?? scenario;
-    const icon = Private.resolveIcon(Private.getString(data, 'icon'));
+    const tooltip = Private.getString(header, 'tooltip');
+    const label = Private.getString(header, 'label') ?? tooltip ?? scenario;
+    const icon = Private.resolveIcon(Private.getString(header, 'icon'));
     actions.push({
       id: scenario,
       label,
@@ -312,16 +314,15 @@ export function parseTutorMd(content: string): ITutorConfig {
       icon,
       iconClass: icon
         ? undefined
-        : Private.resolveIconClass(Private.getString(data, 'icon-fa')),
-      cellTypes: Private.resolveCellTypes(data['cell-types']),
-      prompt: sectionLines.join('\n').trim()
+        : Private.resolveIconClass(Private.getString(header, 'icon-fa')),
+      cellTypes: Private.resolveCellTypes(header['cell-types'])
     });
+    if (template) {
+      sections.push({ scenario, template });
+    }
   }
 
-  return {
-    systemPrompt: sections[0].lines.join('\n').trim(),
-    actions
-  };
+  return { sections, actions };
 }
 
 /**
@@ -329,7 +330,7 @@ export function parseTutorMd(content: string): ITutorConfig {
  */
 namespace Private {
   /**
-   * Matches the lines delimiting the YAML header of an action section.
+   * Matches the lines delimiting the YAML header of a section.
    */
   export const HEADER_DELIMITER = /^---\s*$/;
 
@@ -364,20 +365,6 @@ namespace Private {
      * The parsed configuration.
      */
     config: ITutorConfig;
-  }
-
-  /**
-   * The header of an action section, delimited by `---` lines.
-   */
-  export interface IActionHeader {
-    /**
-     * The parsed YAML content of the header.
-     */
-    data: Record<string, unknown>;
-    /**
-     * The action id, from the `scenario` key.
-     */
-    scenario: string;
   }
 
   /**
@@ -480,22 +467,20 @@ namespace Private {
   }
 
   /**
-   * Parses the YAML content between two `---` lines as an action header.
+   * Parses the YAML content between two `---` lines as a section header.
    * @param text - The YAML content
-   * @returns The action header, or null if the content is not an action header
+   * @returns The header data, or null if the content is not a section header
    */
-  export function parseActionHeader(text: string): IActionHeader | null {
+  export function parseSectionHeader(
+    text: string
+  ): Record<string, unknown> | null {
     let data: unknown;
     try {
       data = parseYaml(text);
     } catch {
       return null;
     }
-    if (!isRecord(data)) {
-      return null;
-    }
-    const scenario = getString(data, 'scenario');
-    return scenario ? { data, scenario } : null;
+    return isRecord(data) && 'type' in data ? data : null;
   }
 
   /**
