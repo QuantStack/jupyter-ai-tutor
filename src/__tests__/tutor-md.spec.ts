@@ -142,16 +142,16 @@ describe('parseTutorMd', () => {
       parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)
         .actions[0].iconClass;
 
-    expect(iconClass('icon-fa: fa-lightbulb')).toBe('fa fa-lightbulb');
-    expect(iconClass('icon-fa: far fa-question-circle')).toBe(
+    expect(iconClass('fa-icon: fa-lightbulb')).toBe('fa fa-lightbulb');
+    expect(iconClass('fa-icon: far fa-question-circle')).toBe(
       'far fa-question-circle'
     );
-    expect(iconClass('icon-fa: "fa-lightbulb my-class"')).toBeUndefined();
+    expect(iconClass('fa-icon: "fa-lightbulb my-class"')).toBeUndefined();
   });
 
   it('should prefer the JupyterLab icon over the Font Awesome one', () => {
     const [action] = parseTutorMd(
-      '---\ntype: scenario\nname: hint\nicon: infoIcon\nicon-fa: fa-lightbulb\n---\n'
+      '---\ntype: scenario\nname: hint\nicon: infoIcon\nfa-icon: fa-lightbulb\n---\n'
     ).actions;
     expect(action.icon).toBe(infoIcon);
     expect(action.iconClass).toBeUndefined();
