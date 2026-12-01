@@ -68,7 +68,7 @@ Explain the concepts used in the cell...
 ---
 type: scenario
 name: review
-icon-fa: far fa-check-circle
+fa-icon: far fa-check-circle
 label: Review
 cell-types: code
 ---
@@ -91,7 +91,7 @@ The keys of a `scenario` header are:
 | `label`      | no       | The action label. Defaults to the `tooltip`, or to the `name`.                                                                    |
 | `tooltip`    | no       | The button tooltip. Defaults to the `label`.                                                                                      |
 | `icon`       | no       | A JupyterLab icon, exported by `@jupyterlab/ui-components` (e.g. `infoIcon`) or registered (e.g. `ui-components:info`).           |
-| `icon-fa`    | no       | A Font Awesome 5 icon (e.g. `fa-lightbulb` or `far fa-question-circle`), used if `icon` is not set.                               |
+| `fa-icon`    | no       | A Font Awesome 5 icon (e.g. `fa-lightbulb` or `far fa-question-circle`), used if `icon` is not set.                               |
 | `cell-types` | no       | The cell types the action applies to, among `code`, `markdown` and `raw`. Defaults to `[code, markdown]`, an empty list hides it. |
 
 `---` blocks that are not valid YAML or do not contain a `type` key are kept as regular Markdown (e.g. horizontal rules).

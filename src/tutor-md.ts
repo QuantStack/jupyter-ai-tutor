@@ -237,7 +237,7 @@ export namespace TutorMdManager {
  *
  * Parsing details not covered there:
  * - `cell-types` can also be a single string;
- * - `icon` takes precedence over `icon-fa` if both are provided;
+ * - `icon` takes precedence over `fa-icon` if both are provided;
  * - sections with an unknown `type`, a `scenario` without `name`, or a
  *   duplicate scenario are ignored, with a console warning.
  *
@@ -314,7 +314,7 @@ export function parseTutorMd(content: string): ITutorConfig {
       icon,
       iconClass: icon
         ? undefined
-        : Private.resolveIconClass(Private.getString(header, 'icon-fa')),
+        : Private.resolveIconClass(Private.getString(header, 'fa-icon')),
       cellTypes: Private.resolveCellTypes(header['cell-types'])
     });
     if (template) {
