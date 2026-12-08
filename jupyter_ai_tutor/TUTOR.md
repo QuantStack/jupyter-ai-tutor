@@ -36,6 +36,8 @@ type: scenario
 name: "review"
 icon: codeCheckIcon
 tooltip: "Review the student answer"
+cell-types: code
+when: cell.metadata.initial_source is defined
 ---
 
 ## Action

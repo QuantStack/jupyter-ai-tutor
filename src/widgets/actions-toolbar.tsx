@@ -2,12 +2,14 @@ import {
   CommandToolbarButtonComponent,
   ReactWidget
 } from '@jupyterlab/ui-components';
+import { ICellModel } from '@jupyterlab/cells';
 import { NotebookPanel } from '@jupyterlab/notebook';
 import { CommandRegistry } from '@lumino/commands';
 
 import React from 'react';
 
 import { TutorMdManager } from '../tutor-md';
+import { isActionAvailable } from '../utils';
 
 /**
  * The CSS class of the tutor actions toolbar item.
@@ -16,7 +18,8 @@ const ACTIONS_TOOLBAR_CLASS = 'jp-ai-tutor-ActionsToolbar';
 
 /**
  * A cell toolbar item displaying one button per tutor action of the notebook
- * applying to the cell type.
+ * applying to the cell (see `isActionAvailable()`). The buttons are updated
+ * when the cell metadata change.
  *
  * All the buttons run the same command, with the action id as argument.
  */
@@ -24,7 +27,7 @@ export class ActionsToolbar extends ReactWidget {
   /**
    * Creates the tutor actions toolbar item.
    * @param options - The commands registry, command id, TUTOR.md manager,
-   * notebook and cell type
+   * notebook and cell model
    */
   constructor(options: ActionsToolbar.IOptions) {
     super();
@@ -32,34 +35,39 @@ export class ActionsToolbar extends ReactWidget {
     this._commandId = options.commandId;
     this._tutorMd = options.tutorMd;
     this._notebook = options.notebook;
-    this._cellType = options.cellType;
+    this._cell = options.cell;
     this.addClass(ACTIONS_TOOLBAR_CLASS);
     this._tutorMd.changed.connect(this._onConfigChanged, this);
+    this._cell?.metadataChanged.connect(this._onMetadataChanged, this);
     this._loadConfig();
   }
 
   /**
-   * Disposes the widget and disconnects from the TUTOR.md manager.
+   * Disposes the widget and disconnects from the TUTOR.md manager and the cell.
    */
   dispose(): void {
     if (this.isDisposed) {
       return;
     }
     this._tutorMd.changed.disconnect(this._onConfigChanged, this);
+    this._cell?.metadataChanged.disconnect(this._onMetadataChanged, this);
     super.dispose();
   }
 
   /**
-   * Renders one command button per action applying to the cell type, with the
-   * icon only if available.
+   * Renders one command button per action applying to the cell, with the icon
+   * only if available.
    */
   protected render(): JSX.Element {
     const notebookPath = this._notebookPath;
-    const actions = (
-      this._tutorMd.getCached(notebookPath)?.actions ?? []
-    ).filter(action =>
-      action.cellTypes.some(cellType => cellType === this._cellType)
-    );
+    const cell = this._cell;
+    const metadata = cell?.metadata;
+    const actions =
+      cell && metadata
+        ? (this._tutorMd.getCached(notebookPath)?.actions ?? []).filter(
+            action => isActionAvailable(action, cell.type, metadata)
+          )
+        : [];
     return (
       <>
         {actions.map(action => (
@@ -80,6 +88,14 @@ export class ActionsToolbar extends ReactWidget {
    */
   private _onConfigChanged(): void {
     this._loadConfig();
+    this.update();
+  }
+
+  /**
+   * Re-renders the widget when the cell metadata change, since they can be
+   * used in the actions conditions.
+   */
+  private _onMetadataChanged(): void {
     this.update();
   }
 
@@ -107,7 +123,7 @@ export class ActionsToolbar extends ReactWidget {
   private _commandId: string;
   private _tutorMd: TutorMdManager;
   private _notebook: NotebookPanel | null;
-  private _cellType: string | null;
+  private _cell: ICellModel | null;
 }
 
 /**
@@ -135,9 +151,9 @@ export namespace ActionsToolbar {
      */
     notebook: NotebookPanel | null;
     /**
-     * The type of the cell, or null if the toolbar is not attached to a cell.
+     * The model of the cell, or null if the toolbar is not attached to a cell.
      * The cell widget is recreated when its type changes.
      */
-    cellType: string | null;
+    cell: ICellModel | null;
   }
 }

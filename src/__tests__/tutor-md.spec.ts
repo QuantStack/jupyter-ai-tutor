@@ -137,6 +137,17 @@ describe('parseTutorMd', () => {
     expect(cellTypes('cell-types: []')).toEqual([]);
   });
 
+  it('should parse the when expression', () => {
+    const condition = (header: string) =>
+      parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)
+        .actions[0].condition;
+
+    expect(condition('')).toBeUndefined();
+    expect(condition('when: ""')).toBeUndefined();
+    expect(condition('when: "cell.metadata.graded"')).toBeDefined();
+    expect(condition('when: "cell.metadata.graded and"')).toBeUndefined();
+  });
+
   it('should parse Font Awesome icons', () => {
     const iconClass = (header: string): string | undefined =>
       parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)

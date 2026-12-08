@@ -1,3 +1,4 @@
+import { Template } from '@huggingface/jinja';
 import { PathExt } from '@jupyterlab/coreutils';
 import { Contents } from '@jupyterlab/services';
 import * as uiComponents from '@jupyterlab/ui-components';
@@ -238,6 +239,8 @@ export namespace TutorMdManager {
  * Parsing details not covered there:
  * - `cell-types` can also be a single string;
  * - `icon` takes precedence over `fa-icon` if both are provided;
+ * - a `when` expression that is not valid is ignored (the button is always
+ *   displayed), with a console warning;
  * - sections with an unknown `type`, a `scenario` without `name`, or a
  *   duplicate scenario are ignored, with a console warning.
  *
@@ -315,7 +318,8 @@ export function parseTutorMd(content: string): ITutorConfig {
       iconClass: icon
         ? undefined
         : Private.resolveIconClass(Private.getString(header, 'fa-icon')),
-      cellTypes: Private.resolveCellTypes(header['cell-types'])
+      cellTypes: Private.resolveCellTypes(header['cell-types']),
+      condition: Private.resolveCondition(Private.getString(header, 'when'))
     });
     if (template) {
       sections.push({ scenario, template });
@@ -519,6 +523,30 @@ namespace Private {
       }
     }
     return cellTypes;
+  }
+
+  /**
+   * Compiles the `when` expression of an action into a template rendering `1`
+   * if the condition is met.
+   * @param expression - The Jinja expression
+   * @returns The compiled condition, or undefined if the expression is not
+   * provided or not valid
+   */
+  export function resolveCondition(
+    expression: string | undefined
+  ): Template | undefined {
+    if (!expression) {
+      return undefined;
+    }
+    try {
+      return new Template(`{% if (${expression}) %}1{% endif %}`);
+    } catch (err) {
+      console.warn(
+        `Invalid 'when' expression '${expression}' in ${TUTOR_MD_FILENAME}, ignoring it:`,
+        err
+      );
+      return undefined;
+    }
   }
 
   /**
