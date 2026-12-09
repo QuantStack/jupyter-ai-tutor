@@ -33,6 +33,18 @@ describe('isActionAvailable', () => {
     expect(isActionAvailable(hint, 'code', { tutor_hidden: true })).toBe(false);
   });
 
+  it('should evaluate unquoted boolean and number when values', () => {
+    const available = (value: string) =>
+      isActionAvailable(action(`when: ${value}`), 'code', {});
+
+    expect(available('false')).toBe(false);
+    expect(available('False')).toBe(false);
+    expect(available('0')).toBe(false);
+    expect(available('true')).toBe(true);
+    expect(available('True')).toBe(true);
+    expect(available('1')).toBe(true);
+  });
+
   it('should provide the action id', () => {
     const hint = action(
       'when: action not in (cell.metadata.tutor_disabled | default([]))'

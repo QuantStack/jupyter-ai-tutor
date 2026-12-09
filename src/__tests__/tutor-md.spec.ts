@@ -148,6 +148,25 @@ describe('parseTutorMd', () => {
     expect(condition('when: "cell.metadata.graded and"')).toBeUndefined();
   });
 
+  it('should parse unquoted boolean and number when values', () => {
+    const condition = (header: string) =>
+      parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)
+        .actions[0].condition;
+
+    expect(condition('when:')).toBeUndefined();
+    for (const value of ['false', 'False', 'true', '0', '1', '0.5']) {
+      expect(condition(`when: ${value}`)).toBeDefined();
+    }
+
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    expect(condition('when: [a, b]')).toBeUndefined();
+    expect(condition('when: .nan')).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
   it('should parse Font Awesome icons', () => {
     const iconClass = (header: string): string | undefined =>
       parseTutorMd(`---\ntype: scenario\nname: hint\n${header}\n---\n`)
