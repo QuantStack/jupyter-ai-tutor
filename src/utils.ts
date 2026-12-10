@@ -1,4 +1,5 @@
-import { Cell, ICellModel, ICodeCellModel } from '@jupyterlab/cells';
+import { ICellModel, ICodeCellModel } from '@jupyterlab/cells';
+import * as nbformat from '@jupyterlab/nbformat';
 
 import { ITutorAction } from './types';
 
@@ -25,12 +26,39 @@ export function isCodeCellModel(model: ICellModel): model is ICodeCellModel {
 }
 
 /**
- * Whether a tutor action applies to a cell, depending on its type.
+ * Whether an action applies to a cell: its `cell-types` include the cell type
+ * and its `when` expression, if any, is met.
+ *
+ * The expression is evaluated with the action id (`action`) and the cell
+ * metadata (`cell.metadata`). An expression failing to render is considered as
+ * not met, with a console warning.
  * @param action - The tutor action
- * @param cell - The cell
+ * @param cellType - The cell type
+ * @param metadata - The cell metadata
+ * @returns Whether the action button should be displayed on the cell
  */
-export function isActionApplicable(action: ITutorAction, cell: Cell): boolean {
-  return action.cellTypes.some(cellType => cellType === cell.model.type);
+export function isActionAvailable(
+  action: ITutorAction,
+  cellType: string,
+  metadata: nbformat.ICell['metadata']
+): boolean {
+  if (!action.cellTypes.some(type => type === cellType)) {
+    return false;
+  }
+  if (!action.condition) {
+    return true;
+  }
+  try {
+    return (
+      action.condition.render({ action: action.id, cell: { metadata } }) === '1'
+    );
+  } catch (err) {
+    console.warn(
+      `Failed to evaluate the 'when' expression of the '${action.id}' action:`,
+      err
+    );
+    return false;
+  }
 }
 
 /**

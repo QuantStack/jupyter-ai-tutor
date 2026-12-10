@@ -1,3 +1,4 @@
+import { Template } from '@huggingface/jinja';
 import { PathExt } from '@jupyterlab/coreutils';
 import { Contents } from '@jupyterlab/services';
 import * as uiComponents from '@jupyterlab/ui-components';
@@ -238,6 +239,11 @@ export namespace TutorMdManager {
  * Parsing details not covered there:
  * - `cell-types` can also be a single string;
  * - `icon` takes precedence over `fa-icon` if both are provided;
+ * - an unquoted boolean or number `when` value (e.g. `when: false`) is used as
+ *   a Jinja literal;
+ * - a `when` expression that is not valid, or that is neither a string, a
+ *   boolean nor a number, is ignored (the button is always displayed), with a
+ *   console warning;
  * - sections with an unknown `type`, a `scenario` without `name`, or a
  *   duplicate scenario are ignored, with a console warning.
  *
@@ -315,7 +321,8 @@ export function parseTutorMd(content: string): ITutorConfig {
       iconClass: icon
         ? undefined
         : Private.resolveIconClass(Private.getString(header, 'fa-icon')),
-      cellTypes: Private.resolveCellTypes(header['cell-types'])
+      cellTypes: Private.resolveCellTypes(header['cell-types']),
+      condition: Private.resolveCondition(header['when'])
     });
     if (template) {
       sections.push({ scenario, template });
@@ -519,6 +526,48 @@ namespace Private {
       }
     }
     return cellTypes;
+  }
+
+  /**
+   * Compiles the `when` expression of an action into a template rendering `1`
+   * if the condition is met.
+   *
+   * Unquoted booleans and numbers (e.g. `when: false`), loaded as such by the
+   * YAML parser, are converted to the equivalent Jinja literals.
+   * @param value - The `when` value of the section header
+   * @returns The compiled condition, or undefined if the expression is not
+   * provided or not valid
+   */
+  export function resolveCondition(value: unknown): Template | undefined {
+    if (value === undefined || value === null) {
+      return undefined;
+    }
+    let expression: string;
+    if (typeof value === 'string') {
+      expression = value.trim();
+    } else if (typeof value === 'boolean') {
+      expression = value ? 'true' : 'false';
+    } else if (typeof value === 'number' && Number.isFinite(value)) {
+      expression = String(value);
+    } else {
+      console.warn(
+        `Invalid 'when' value in ${TUTOR_MD_FILENAME}, ignoring it:`,
+        value
+      );
+      return undefined;
+    }
+    if (!expression) {
+      return undefined;
+    }
+    try {
+      return new Template(`{% if (${expression}) %}1{% endif %}`);
+    } catch (err) {
+      console.warn(
+        `Invalid 'when' expression '${expression}' in ${TUTOR_MD_FILENAME}, ignoring it:`,
+        err
+      );
+      return undefined;
+    }
   }
 
   /**

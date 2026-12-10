@@ -1,3 +1,4 @@
+import { Template } from '@huggingface/jinja';
 import { LabIcon } from '@jupyterlab/ui-components';
 
 /**
@@ -40,6 +41,12 @@ export interface ITutorAction {
    * The cell types the action applies to.
    */
   cellTypes: TutorCellType[];
+  /**
+   * The condition for the action button to be displayed on a cell, from the
+   * `when` Jinja expression. It renders to `'1'` if the condition is met (see
+   * `isActionAvailable()`). The button is always displayed if not set.
+   */
+  condition?: Template;
 }
 
 /**

@@ -71,6 +71,7 @@ name: review
 fa-icon: far fa-check-circle
 label: Review
 cell-types: code
+when: cell.metadata.evaluation_criteria
 ---
 
 Review the student answer...
@@ -93,6 +94,7 @@ The keys of a `scenario` header are:
 | `icon`       | no       | A JupyterLab icon, exported by `@jupyterlab/ui-components` (e.g. `infoIcon`) or registered (e.g. `ui-components:info`).           |
 | `fa-icon`    | no       | A Font Awesome 5 icon (e.g. `fa-lightbulb` or `far fa-question-circle`), used if `icon` is not set.                               |
 | `cell-types` | no       | The cell types the action applies to, among `code`, `markdown` and `raw`. Defaults to `[code, markdown]`, an empty list hides it. |
+| `when`       | no       | A Jinja expression: the button is displayed only on the cells where it is true (see [Conditional actions](#conditional-actions)). |
 
 `---` blocks that are not valid YAML or do not contain a `type` key are kept as regular Markdown (e.g. horizontal rules).
 
@@ -125,6 +127,33 @@ The ANSI escape sequences (terminal colors) are removed from the error outputs t
 The cell and its context are only sent to the tutor through the templates: the built-in `TUTOR.md` describes them in a `## Request` common section, after the scenarios (the cell source and error, the preceding cells, and the `initial_source`, `reference_solution` and `evaluation_criteria` cell metadata). A custom `TUTOR.md` should include a similar section, the user message only contains the cell source and error, as displayed in the chat.
 
 Templates are rendered with [@huggingface/jinja](https://github.com/huggingface/huggingface.js/tree/main/packages/jinja), which implements a subset of Jinja, with `trim_blocks` and `lstrip_blocks` enabled.
+
+### Conditional actions
+
+The `when` key of a `scenario` header is a Jinja expression, evaluated for each cell of the `cell-types` to decide whether the action button is displayed. It is evaluated with the following variables, and again each time the cell metadata change:
+
+| Variable        | Description                                       |
+| --------------- | ------------------------------------------------- |
+| `cell.metadata` | The cell metadata                                 |
+| `action`        | The id of the action (the `name` of its scenario) |
+
+The other cell properties (type, source, outputs...) are not available: use `cell-types` to filter on the cell type. For example:
+
+<!-- prettier-ignore-start -->
+```yaml
+# Hide the button on the cells with a `tutor_hidden: true` metadata.
+when: not cell.metadata.tutor_hidden
+
+# Hide the button on the cells listing the action in a `tutor_disabled` metadata,
+# e.g. `"tutor_disabled": ["review"]`.
+when: action not in (cell.metadata.tutor_disabled | default([]))
+
+# Display the button only on the cells with a `review` tag.
+when: "'review' in (cell.metadata.tags | default([]))"
+```
+<!-- prettier-ignore-end -->
+
+Quote the expression if it starts with a quote or contains a `: ` sequence, to keep it valid YAML. An expression that is not valid is ignored (the button is always displayed), and an expression failing to evaluate hides the button, both with a warning in the browser console.
 
 ### Jupyternaut
 

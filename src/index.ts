@@ -28,7 +28,7 @@ import { TUTOR_MD_FILENAME, TutorMdManager } from './tutor-md';
 import { ITutorAction, ITutorConfig } from './types';
 import {
   fencedCodeBlock,
-  isActionApplicable,
+  isActionAvailable,
   isCodeCellModel,
   isContinuous
 } from './utils';
@@ -275,7 +275,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
     async function executeAction(tutorAction: ITutorAction) {
       const action = tutorAction.id;
       const cell = notebookTracker?.activeCell;
-      if (!cell || !isActionApplicable(tutorAction, cell)) {
+      if (
+        !cell ||
+        !isActionAvailable(tutorAction, cell.model.type, cell.model.metadata)
+      ) {
         return;
       }
 
@@ -428,7 +431,11 @@ const plugin: JupyterFrontEndPlugin<void> = {
       isEnabled: args => {
         const action = getAction(args);
         const cell = notebookTracker?.activeCell;
-        if (!action || !cell || !isActionApplicable(action, cell)) {
+        if (
+          !action ||
+          !cell ||
+          !isActionAvailable(action, cell.model.type, cell.model.metadata)
+        ) {
           return false;
         }
         return cell.model.sharedModel.source.trim() !== '';
@@ -472,7 +479,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         commandId: CommandIDs.runAction,
         tutorMd,
         notebook: panel instanceof NotebookPanel ? panel : null,
-        cellType: cell instanceof Cell ? cell.model.type : null
+        cell: cell instanceof Cell ? cell.model : null
       });
     });
 
