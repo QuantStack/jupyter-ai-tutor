@@ -2,6 +2,38 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## 0.4.0
+
+([Full Changelog](https://github.com/QuantStack/jupyter-ai-tutor/compare/v0.3.2...4594005653ed10d3416f468e5e79617fd8a8da3b))
+
+### Enhancements made
+
+- Display the button on condition [#49](https://github.com/QuantStack/jupyter-ai-tutor/pull/49) ([@brichet](https://github.com/brichet))
+- Add section type to handle common sections below the scenarios [#47](https://github.com/QuantStack/jupyter-ai-tutor/pull/47) ([@brichet](https://github.com/brichet))
+- TUTOR.md as template (jinja) [#46](https://github.com/QuantStack/jupyter-ai-tutor/pull/46) ([@brichet](https://github.com/brichet))
+- Select cell-types for a scenario, default to code and markdown [#45](https://github.com/QuantStack/jupyter-ai-tutor/pull/45) ([@brichet](https://github.com/brichet))
+- Dynamic toolbar buttons and actions, described in TUTOR.md [#44](https://github.com/QuantStack/jupyter-ai-tutor/pull/44) ([@brichet](https://github.com/brichet))
+- Send the system prompt from the frontend [#42](https://github.com/QuantStack/jupyter-ai-tutor/pull/42) ([@brichet](https://github.com/brichet))
+
+### Bugs fixed
+
+- Rename 'icon-fa' to 'fa-icon' [#48](https://github.com/QuantStack/jupyter-ai-tutor/pull/48) ([@brichet](https://github.com/brichet))
+
+### Maintenance and upkeep improvements
+
+- Bump Ui tests dependencies [#43](https://github.com/QuantStack/jupyter-ai-tutor/pull/43) ([@brichet](https://github.com/brichet))
+
+### Contributors to this release
+
+The following people contributed discussions, new ideas, code and documentation contributions, and review.
+See [our definition of contributors](https://github-activity.readthedocs.io/en/latest/use/#how-does-this-tool-define-contributions-in-the-reports).
+
+([GitHub contributors page for this release](https://github.com/QuantStack/jupyter-ai-tutor/graphs/contributors?from=2026-09-25&to=2026-12-10&type=c))
+
+@brichet ([activity](https://github.com/search?q=repo%3AQuantStack%2Fjupyter-ai-tutor+involves%3Abrichet+updated%3A2026-09-25..2026-12-10&type=Issues))
+
+<!-- <END NEW CHANGELOG ENTRY> -->
+
 ## 0.3.2
 
 ([Full Changelog](https://github.com/QuantStack/jupyter-ai-tutor/compare/v0.3.1...245513553a672c6253028d8d77fe985a148f31e7))
@@ -18,8 +50,6 @@ See [our definition of contributors](https://github-activity.readthedocs.io/en/l
 ([GitHub contributors page for this release](https://github.com/QuantStack/jupyter-ai-tutor/graphs/contributors?from=2026-09-02&to=2026-09-25&type=c))
 
 @brichet ([activity](https://github.com/search?q=repo%3AQuantStack%2Fjupyter-ai-tutor+involves%3Abrichet+updated%3A2026-09-02..2026-09-25&type=Issues)) | @cmarmo ([activity](https://github.com/search?q=repo%3AQuantStack%2Fjupyter-ai-tutor+involves%3Acmarmo+updated%3A2026-09-02..2026-09-25&type=Issues))
-
-<!-- <END NEW CHANGELOG ENTRY> -->
 
 ## 0.3.1
 
